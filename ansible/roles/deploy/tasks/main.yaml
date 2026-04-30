@@ -1,0 +1,94 @@
+---
+# Task 1: Check if Docker is installed and running
+- name: Verify Docker is installed
+  command: docker --version
+  register: docker_version
+  changed_when: false
+
+- name: Display Docker version
+  debug:
+    msg: "Docker Version: {{ docker_version.stdout }}"
+
+# Task 2: Check if kubectl is available
+- name: Verify kubectl is installed
+  command: kubectl version --client
+  register: kubectl_version
+  changed_when: false
+
+- name: Display kubectl version
+  debug:
+    msg: "kubectl Version: {{ kubectl_version.stdout }}"
+
+# Task 3: Build Docker image
+- name: Build Docker image
+  command: "docker build -t {{ docker_image }}:{{ docker_tag }} ."
+  args:
+    chdir: "{{ playbook_dir }}/.."
+  register: docker_build
+  changed_when: "'Successfully built' in docker_build.stdout or 'exporting to image' in docker_build.stdout"
+
+# Task 4: Verify Docker image exists
+- name: List Docker image
+  command: "docker images {{ docker_image }}:{{ docker_tag }}"
+  register: docker_images
+  changed_when: false
+
+- name: Display Docker image info
+  debug:
+    msg: "{{ docker_images.stdout }}"
+
+# Task 5: Create Kubernetes namespace
+- name: Create Kubernetes namespace
+  command: "kubectl apply -f {{ playbook_dir }}/../k8s/namespace.yaml"
+  register: k8s_namespace
+  changed_when: "'created' in k8s_namespace.stdout"
+
+# Task 6: Deploy application to Kubernetes
+- name: Deploy to Kubernetes
+  command: "kubectl apply -f {{ playbook_dir }}/../k8s/deployment.yaml"
+  register: k8s_deployment
+  changed_when: "'created' in k8s_deployment.stdout or 'configured' in k8s_deployment.stdout"
+
+# Task 7: Create Kubernetes service
+- name: Create Kubernetes service
+  command: "kubectl apply -f {{ playbook_dir }}/../k8s/service.yaml"
+  register: k8s_service
+  changed_when: "'created' in k8s_service.stdout or 'configured' in k8s_service.stdout"
+
+# Task 8: Wait for deployment rollout
+- name: Wait for deployment to be ready
+  command: "kubectl rollout status deployment/{{ app_name }} -n {{ kube_namespace }} --timeout=120s"
+  register: rollout_status
+  changed_when: false
+
+- name: Display rollout status
+  debug:
+    msg: "{{ rollout_status.stdout }}"
+
+# Task 9: Verify pods are running
+- name: Get pod status
+  command: "kubectl get pods -n {{ kube_namespace }} -o wide"
+  register: pod_status
+  changed_when: false
+
+- name: Display pod status
+  debug:
+    msg: "{{ pod_status.stdout }}"
+
+# Task 10: Verify service is created
+- name: Get service details
+  command: "kubectl get svc -n {{ kube_namespace }}"
+  register: svc_status
+  changed_when: false
+
+- name: Display service details
+  debug:
+    msg: "{{ svc_status.stdout }}"
+
+# Task 11: Display access information
+- name: Display application access info
+  debug:
+    msg: |
+      Application is accessible at:
+      - NodePort: http://localhost:30080
+      - kubectl port-forward: kubectl port-forward svc/library-app-service {{ app_port }}:{{ app_port }} -n {{ kube_namespace }}

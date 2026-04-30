@@ -1,0 +1,25 @@
+---
+- name: Deploy Library Management System
+  hosts: local
+  become: false
+  vars:
+    docker_image: "library-management-system"
+    docker_tag: "latest"
+    app_port: 8080
+    kube_namespace: "library-system"
+    app_name: "library-app"
+
+  roles:
+    - deploy
+
+  tasks:
+    - name: Display deployment summary
+      debug:
+        msg: |
+          ========================================
+          Library Management System Deployed!
+          ========================================
+          Docker Image: {{ docker_image }}:{{ docker_tag }}
+          Kubernetes Namespace: {{ kube_namespace }}
+          Application Port: {{ app_port }}
+          ========================================
